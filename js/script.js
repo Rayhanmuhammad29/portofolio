@@ -6,7 +6,14 @@ document.querySelectorAll('.reveal,.skill').forEach(el=>observer.observe(el));
 const navItems=[...links.querySelectorAll('a[href^="#"]')],sections=document.querySelectorAll('main section[id]');
 const sectionObserver=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting)navItems.forEach(a=>a.classList.toggle('active',a.getAttribute('href')==='#'+e.target.id))}),{rootMargin:'-35% 0px -55% 0px'});
 sections.forEach(s=>sectionObserver.observe(s));
-document.querySelectorAll('.filters button').forEach(btn=>btn.addEventListener('click',()=>{document.querySelectorAll('.filters button').forEach(b=>b.classList.remove('active'));btn.classList.add('active');document.querySelectorAll('.project').forEach(card=>card.classList.toggle('hide',btn.dataset.filter!=='all'&&card.dataset.type!==btn.dataset.filter))}));
+document.querySelectorAll('.filters button').forEach(btn=>btn.addEventListener('click',()=>{
+  document.querySelectorAll('.filters button').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.project').forEach(card=>card.classList.toggle('hide',btn.dataset.filter!=='all'&&card.dataset.type!==btn.dataset.filter));
+  const track=document.getElementById('projectContainer');
+  if(track) track.scrollTo({left:0,behavior:'smooth'});
+  window.dispatchEvent(new Event('portfolio:filter'));
+}));
 document.querySelector('#year').textContent=new Date().getFullYear();
 const EMAIL_TUJUAN='emailkamu@example.com',form=document.querySelector('#contactForm'),toast=document.querySelector('#toast');
 function notify(t){toast.textContent=t;toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),3500)}
@@ -694,3 +701,216 @@ if (aboutImage) {
         aboutImage.classList.remove("active");
     });
 }
+
+
+
+
+
+/* =========================================================
+   8 SCROLL STYLES - SMOOTH PORTFOLIO EDITION
+   01 Fade Up | 02 Parallax | 03 Sticky | 04 Horizontal
+   05 Scale In | 06 Text Reveal | 07 Stagger | 08 Progress
+========================================================= */
+(() => {
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const root = document.documentElement;
+  const header = document.querySelector('.header');
+
+  // 08. Global scroll progress indicator.
+  const progress = document.createElement('div');
+  progress.className = 'page-scroll-progress';
+  progress.setAttribute('aria-hidden', 'true');
+  progress.innerHTML = '<span></span>';
+  document.body.appendChild(progress);
+  const progressFill = progress.firstElementChild;
+
+  // 07. Stagger timing for groups of cards and list items.
+  const staggerGroups = [
+    '.skillgrid', '.three', '.project-list', '.experience-list',
+    '.certificate-list', '.timeline', '.contact-cards'
+  ];
+  staggerGroups.forEach(selector => {
+    document.querySelectorAll(selector).forEach(group => {
+      const items = [...group.children].filter(item => !item.classList.contains('project-arrow'));
+      items.forEach((item, index) => {
+        item.style.setProperty('--stagger-delay', `${Math.min(index, 5) * 95}ms`);
+        item.classList.add('scroll-stagger');
+      });
+    });
+  });
+
+  // 06. Heading text reveal uses the existing reveal observer state.
+  document.querySelectorAll('.heading.reveal h2, .about-grid .reveal h2, .edu-grid .heading h2, .contact-heading h2, #home h1, #home h2')
+    .forEach(heading => heading.classList.add('scroll-text-reveal'));
+
+  // 05. Scale-in targets: project thumbnails and certificate previews.
+  document.querySelectorAll('.project .thumb, .certificate-image').forEach(item => {
+    item.classList.add('scroll-scale-in');
+  });
+  const parallaxMedia = document.querySelectorAll('.project .thumb');
+  parallaxMedia.forEach(item => item.classList.add('scroll-image-parallax'));
+
+  // 03. Sticky is used only where it adds context, not on every section.
+  const aboutVisual = document.querySelector('#about .about-image-hover');
+  if (aboutVisual) aboutVisual.classList.add('scroll-sticky-visual');
+  const educationHeading = document.querySelector('#education .edu-grid > .heading');
+  if (educationHeading) educationHeading.classList.add('scroll-sticky-heading');
+
+  // 02. Parallax background and ambient layers. Existing hero artwork is retained.
+  const hero = document.querySelector('#home');
+  const parallaxSections = document.querySelectorAll('#about, #skills, #projects, #experience, #certificates, #education');
+  parallaxSections.forEach(section => {
+    if (!section.querySelector(':scope > .parallax-orb')) {
+      const orb = document.createElement('span');
+      orb.className = 'parallax-orb';
+      orb.setAttribute('aria-hidden', 'true');
+      section.prepend(orb);
+    }
+  });
+
+  // 04. Projects: vertical mouse-wheel movement becomes horizontal movement
+  // only while the pointer is over the project track. Touch swiping remains native.
+  const projectTrack = document.getElementById('projectContainer');
+  if (projectTrack) {
+    projectTrack.addEventListener('wheel', event => {
+      if (window.matchMedia('(max-width: 700px)').matches) return;
+      const max = projectTrack.scrollWidth - projectTrack.clientWidth;
+      if (max <= 2) return;
+      const delta = Math.abs(event.deltaY) > Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
+      const canMoveRight = delta > 0 && projectTrack.scrollLeft < max - 1;
+      const canMoveLeft = delta < 0 && projectTrack.scrollLeft > 1;
+      if (canMoveRight || canMoveLeft) {
+        event.preventDefault();
+        projectTrack.scrollBy({ left: delta, behavior: 'auto' });
+      }
+    }, { passive: false });
+
+    // Hide the old arrow controls: this section now follows scroll input.
+    document.querySelectorAll('.project-arrow').forEach(button => button.setAttribute('aria-hidden', 'true'));
+    const carousel = projectTrack.closest('.project-carousel');
+    if (carousel) carousel.classList.add('project-scroll-mode');
+
+    // Add a small horizontal progress indicator beneath the project rail.
+    const rail = document.createElement('div');
+    rail.className = 'project-scroll-progress';
+    rail.innerHTML = '<span></span>';
+    projectTrack.insertAdjacentElement('afterend', rail);
+    const railFill = rail.firstElementChild;
+    const updateProjectProgress = () => {
+      const max = projectTrack.scrollWidth - projectTrack.clientWidth;
+      const ratio = max > 0 ? projectTrack.scrollLeft / max : 1;
+      railFill.style.transform = `scaleX(${ratio})`;
+      rail.classList.toggle('is-complete', max <= 2 || ratio >= .995);
+    };
+    projectTrack.addEventListener('scroll', updateProjectProgress, { passive: true });
+    window.addEventListener('resize', updateProjectProgress);
+    window.addEventListener('portfolio:filter', updateProjectProgress);
+    updateProjectProgress();
+  }
+
+  // 09. Anchor navigation gets a short wipe transition without changing content.
+  if (!reduceMotion) {
+    const curtain = document.createElement('div');
+    curtain.className = 'page-transition-curtain';
+    curtain.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(curtain);
+
+    let transitionRunning = false;
+    const waitForCurtain = () => new Promise(resolve => {
+      const finish = event => {
+        if (event && (event.target !== curtain || event.propertyName !== 'transform')) return;
+        window.clearTimeout(timeout);
+        curtain.removeEventListener('transitionend', finish);
+        resolve();
+      };
+      const timeout = window.setTimeout(() => finish(), 520);
+      curtain.addEventListener('transitionend', finish);
+    });
+
+    document.addEventListener('click', async event => {
+      const link = event.target instanceof Element
+        ? event.target.closest('a[href^="#"]')
+        : null;
+      if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey ||
+          event.ctrlKey || event.shiftKey || event.altKey || link.target === '_blank') return;
+
+      const hash = link.getAttribute('href');
+      const target = hash && document.getElementById(hash.slice(1));
+      if (!target) return;
+
+      event.preventDefault();
+      if (transitionRunning) return;
+      transitionRunning = true;
+
+      curtain.classList.add('is-covering');
+      await waitForCurtain();
+
+      const previousScrollBehavior = root.style.scrollBehavior;
+      root.style.scrollBehavior = 'auto';
+      if (window.location.hash !== hash) window.location.hash = hash;
+      const targetTop = target.getBoundingClientRect().top + window.scrollY -
+        (header ? header.offsetHeight : 0) - 8;
+      window.scrollTo(0, Math.max(0, targetTop));
+      root.style.scrollBehavior = previousScrollBehavior;
+
+      curtain.classList.remove('is-covering');
+      curtain.classList.add('is-revealing');
+      await waitForCurtain();
+      curtain.classList.remove('is-revealing');
+      transitionRunning = false;
+    });
+  }
+
+  // Smooth parallax + progress updates are batched to one animation frame.
+  let rafPending = false;
+  const updateOnScroll = () => {
+    if (rafPending) return;
+    rafPending = true;
+    window.requestAnimationFrame(() => {
+      const scrollTop = window.scrollY || root.scrollTop || 0;
+      const scrollable = root.scrollHeight - window.innerHeight;
+      const progressValue = scrollable > 0 ? scrollTop / scrollable : 0;
+      progressFill.style.transform = `scaleX(${Math.min(1, Math.max(0, progressValue))})`;
+
+      if (!reduceMotion) {
+        if (hero) {
+          const heroRect = hero.getBoundingClientRect();
+          const heroProgress = Math.max(0, Math.min(hero.offsetHeight, -heroRect.top));
+          hero.style.setProperty('--hero-parallax-y', `${heroProgress * 0.22}px`);
+        }
+        parallaxSections.forEach(section => {
+          const orb = section.querySelector(':scope > .parallax-orb');
+          if (!orb) return;
+          const rect = section.getBoundingClientRect();
+          if (rect.bottom < -80 || rect.top > window.innerHeight + 80) return;
+          const distance = (window.innerHeight * 0.5 - (rect.top + rect.height * 0.5)) * 0.10;
+          orb.style.setProperty('--orb-parallax-y', `${distance}px`);
+        });
+        parallaxMedia.forEach(media => {
+          const rect = media.getBoundingClientRect();
+          if (rect.bottom < 0 || rect.top > window.innerHeight) return;
+          const distance = Math.max(-10, Math.min(
+            10,
+            (window.innerHeight * 0.5 - (rect.top + rect.height * 0.5)) * 0.09
+          ));
+          media.style.setProperty('--image-parallax-y', `${distance}px`);
+        });
+        if (aboutVisual) {
+          const rect = aboutVisual.getBoundingClientRect();
+          if (rect.bottom > 0 && rect.top < window.innerHeight) {
+            aboutVisual.style.setProperty('--visual-parallax-y', `${(window.innerHeight * .5 - (rect.top + rect.height * .5)) * .035}px`);
+          }
+        }
+      }
+      rafPending = false;
+    });
+  };
+
+  window.addEventListener('scroll', updateOnScroll, { passive: true });
+  window.addEventListener('resize', updateOnScroll);
+  updateOnScroll();
+
+  if (reduceMotion) {
+    progress.classList.add('reduced-motion');
+  }
+})();
