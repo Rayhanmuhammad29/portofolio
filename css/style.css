@@ -1763,6 +1763,20 @@
     }
 }
 
+@media (min-width: 701px) and (max-width: 1200px) {
+    .hero-text {
+        position: relative;
+        left: 20px;
+    }
+}
+
+@media (min-width: 1201px) {
+    .hero-text {
+        position: relative;
+        left: clamp(40px, 5vw, 68px);
+    }
+}
+
 .scroll-image-parallax {
     overflow: hidden;
 }
